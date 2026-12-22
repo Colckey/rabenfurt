@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="de">
+	<head>
+		<meta charset="utf-8">
+		<!-- Plan „Web“: eigene Hülle für Safari auf dem iPhone (Kopie von Godots godot.html mit Änderungen). -->
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+		<meta name="apple-mobile-web-app-capable" content="yes">
+		<meta name="mobile-web-app-capable" content="yes">
+		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+		<meta name="theme-color" content="#121318">
+		<meta name="format-detection" content="telephone=no">
+		<title>Rabenfurt Dev</title>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+html, body {
+	width: 100%;
+	height: 100%;
+}
+
+body {
+	color: #ece4d4;
+	background-color: #121318;
+	overflow: hidden;
+	touch-action: none;
+	/* Kein Gummiband-Scrollen, keine Lupe/Kopiermenü beim langen Drücken, kein grauer Tipp-Schleier. */
+	position: fixed;
+	inset: 0;
+	overscroll-behavior: none;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
+	-webkit-text-size-adjust: 100%;
+}
+
+#canvas {
+	display: block;
+	touch-action: none;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+/* Misst die Sicherheitsränder (Notch, Home-Leiste); das Spiel liest sie über rabenfurtSafeArea(). */
+#safe-probe {
+	position: fixed;
+	left: 0;
+	top: 0;
+	width: 0;
+	height: 0;
+	visibility: hidden;
+	pointer-events: none;
+	padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+/* Plan „Ladezeit“ L2: Wappen oben, darunter ein Block mit Rabe, Titel, wechselnden Sätzen, Balken, MB,
+   Hinweis und Version. Feste Höhen, damit nichts springt. Rabe und Sätze sind reines CSS (transform/opacity):
+   Sie laufen weiter, auch wenn Godot beim Start den Browser für Sekunden blockiert. */
+#status {
+	position: absolute;
+	inset: 0;
+	background-color: #121318;
+	visibility: hidden;
+	--panel-h: calc(17rem + env(safe-area-inset-bottom, 0px));
+}
+
+#status-splash {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: calc(100% - var(--panel-h));
+	object-fit: contain;
+}
+
+#status-splash.show-image--false {
+	display: none;
+}
+
+#status-splash.use-filter--false {
+	image-rendering: pixelated;
+}
+
+#status-panel {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: var(--panel-h);
+	padding-bottom: env(safe-area-inset-bottom, 0px);
+	box-sizing: border-box;
+	display: none;
+	flex-direction: column;
+	align-items: center;
+	font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+	color: #ece4d4;
+	text-align: center;
+}
+
+#status-raven {
+	position: relative;
+	width: 64px;
+	height: 64px;
+	flex: none;
+	visibility: hidden;
+}
+
+#status-raven.on {
+	visibility: visible;
+}
+
+#status-raven .orbit {
+	position: absolute;
+	inset: 0;
+	animation: raven-orbit 2.6s linear infinite;
+	will-change: transform;
+}
+
+#status-raven svg {
+	position: absolute;
+	left: 50%;
+	top: 0;
+	width: 42px;
+	height: 21px;
+	margin-left: -21px;
+	fill: #ece4d4;
+	animation: raven-flap 0.42s ease-in-out infinite alternate;
+	will-change: transform;
+}
+
+@keyframes raven-orbit {
+	to { transform: rotate(360deg); }
+}
+
+@keyframes raven-flap {
+	from { transform: scaleY(1); }
+	to { transform: scaleY(0.35); }
+}
+
+#status-title {
+	flex: none;
+	margin-top: 0.3rem;
+	font-family: Georgia, 'Times New Roman', serif;
+	font-size: 1.1rem;
+	letter-spacing: 0.05em;
+}
+
+#status-lines {
+	position: relative;
+	flex: none;
+	width: 86%;
+	max-width: 24rem;
+	height: 2.6rem;
+	margin-top: 0.35rem;
+	font-size: 0.85rem;
+	line-height: 1.3rem;
+	font-style: italic;
+	color: #c8bca6;
+}
+
+#status-lines div {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	opacity: 0;
+	animation-iteration-count: infinite;
+	animation-fill-mode: backwards;
+	animation-timing-function: linear;
+	will-change: opacity;
+}
+
+#status-progress {
+	flex: none;
+	width: 60%;
+	margin-top: 0.5rem;
+	accent-color: #d8a83a;
+}
+
+#status-bytes {
+	flex: none;
+	height: 1.1rem;
+	margin-top: 0.25rem;
+	font-size: 0.8rem;
+	font-variant-numeric: tabular-nums;
+	color: #c8bca6;
+}
+
+#status-hint {
+	flex: none;
+	width: 86%;
+	max-width: 24rem;
+	height: 2.4rem;
+	margin-top: 0.3rem;
+	font-size: 0.8rem;
+	line-height: 1.2rem;
+	color: #d8a83a;
+}
+
+#status-version {
+	flex: none;
+	margin-top: auto;
+	padding-bottom: 0.6rem;
+	font-size: 0.7rem;
+	color: #8a8070;
+}
+
+#status-notice {
+	display: none;
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 50%;
+	transform: translateY(-50%);
+}
+
+#status-notice {
+	background-color: #3a1f17;
+	border-radius: 0.5rem;
+	border: 1px solid #9b3943;
+	color: #ece4d4;
+	font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+	line-height: 1.3;
+	margin: 0 2rem;
+	overflow: hidden;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+
+/* Hinweis „Speichern nicht möglich“ (eingebettet mit blockiertem Speicher, z. B. itch.io). */
+#storage-warning {
+	position: absolute;
+	left: 1rem;
+	right: 1rem;
+	top: 50%;
+	transform: translateY(-50%);
+	max-width: 26rem;
+	margin: 0 auto;
+	z-index: 2;
+	background-color: #1c1d23;
+	border: 2px solid #000;
+	border-radius: 12px;
+	box-shadow: 0 6px 0 #000;
+	color: #ece4d4;
+	font: 15px/1.4 -apple-system, 'Helvetica Neue', Arial, sans-serif;
+	padding: 1rem;
+	text-align: center;
+}
+
+#storage-warning button {
+	display: block;
+	width: 100%;
+	min-height: 48px;
+	margin-top: 1rem;
+	border: 2px solid #000;
+	border-radius: 10px;
+	background-color: #d8a83a;
+	color: #2a1a06;
+	font: 600 16px -apple-system, 'Helvetica Neue', Arial, sans-serif;
+}
+		</style>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+<link rel="manifest" href="index.manifest.json">
+<meta name="apple-mobile-web-app-title" content="Rabenfurt Dev">
+	</head>
+	<body>
+		<canvas id="canvas">
+			Dein Browser kann das Spiel nicht anzeigen. / Your browser cannot display the game.
+		</canvas>
+
+		<noscript>
+			Bitte JavaScript einschalten. / Please enable JavaScript.
+		</noscript>
+
+		<div id="safe-probe"></div>
+
+		<div id="status">
+			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">
+			<div id="status-panel">
+				<div id="status-raven" aria-hidden="true">
+					<div class="orbit">
+						<svg viewBox="0 0 64 32"><path d="M1 13 C10 4 21 5 29 14 L32 9 L35 14 C43 5 54 4 63 13 C53 10 43 13 35 21 L32 27 L29 21 C21 13 11 10 1 13 Z"/></svg>
+					</div>
+				</div>
+				<div id="status-title">Rabenfurt wird geladen …</div>
+				<div id="status-lines" aria-live="off"></div>
+				<progress id="status-progress"></progress>
+				<div id="status-bytes"></div>
+				<div id="status-hint"></div>
+				<div id="status-version"></div>
+			</div>
+			<div id="status-notice"></div>
+		</div>
+
+		<script>
+// Plan „Web“: Anbindung für das Spiel (autoload/web.gd).
+// Version des Exports (setzt tools/web_bauen.sh ein): Anzeige, Kennung (steht auch in version.txt)
+// und Cache-Präfix des Service Workers dieser Fassung.
+window.RABENFURT_BUILD = '22.12.2026 17:48 · 1cec0f8d';
+window.RABENFURT_BUILD_ID = '20261222-174812-1cec0f8d';
+window.RABENFURT_CACHE_PREFIX = '2D game-dev-sw-cache-';
+// Wo die Seite liegt (tools/web_bauen.sh): 'pages' = GitHub Pages (PWA, version.txt), 'itch' = itch.io
+// (ohne PWA, ohne Versionsprüfung: jedes Hochladen bekommt dort eine neue Adresse).
+window.RABENFURT_TARGET = 'pages';
+// In einem iframe einer anderen Seite (itch.io): keine Zurück-Falle, Speicher prüfen.
+window.RABENFURT_EMBEDDED = (function () {
+	try {
+		return window.self !== window.top;
+	} catch (err) {
+		return true;
+	}
+})();
+
+// Plan „Sprachen“: Sprache der Hülle – die im Spiel gewählte (Web.set_page_language schreibt
+// localStorage „rabenfurt_lang“), sonst die Sprache des Browsers. Alle Texte der Hülle in beiden Sprachen.
+window.RABENFURT_LANG = (function () {
+	try {
+		const saved = localStorage.getItem('rabenfurt_lang');
+		if (saved === 'de' || saved === 'en') {
+			return saved;
+		}
+	} catch (err) {
+		// Privater Modus o. Ä.: Browsersprache.
+	}
+	return (navigator.language || '').toLowerCase().indexOf('de') === 0 ? 'de' : 'en';
+})();
+const SHELL_TEXTS = {
+	de: {
+		loading: 'Rabenfurt wird geladen …', newVersion: 'Neue Version wird geladen …', version: 'Version ',
+		failed: 'Das Spiel konnte nicht starten.', unknown: 'Unbekannter Fehler.',
+		missing: 'Dem Browser fehlt, was das Spiel braucht:', hang: 'Das Spiel hängt: %s – bitte Protokoll kopieren und ins Feedback einfügen.',
+		copyLog: 'Protokoll kopieren', noLog: 'Kein Protokoll aus dem Spiel.', pageErrors: 'Fehler der Seite:',
+		copied: 'Kopiert', copyFailed: 'Kopieren ging nicht', reload: 'Neu laden', error: 'Fehler',
+		webgl: 'WebGL-Kontext verloren (zu viel Grafikspeicher?)', title: 'Rabenfurt',
+		noStorage: 'Dein Browser erlaubt dieser Seite kein Speichern (z. B. „Drittanbieter-Cookies blockieren“ oder ein privates Fenster). Dein Fortschritt geht verloren, sobald du die Seite schließt.\nErlaube Cookies und Website-Daten für diese Seite oder nimm einen anderen Browser.',
+		playAnyway: 'Trotzdem spielen',
+		prepare: 'Die Welt wird vorbereitet …', bytes: '%1 / %2 MB',
+		firstVisit: 'Einmalig ca. %s MB – danach startet Rabenfurt schneller.',
+		slow: 'Langsame Verbindung – im WLAN geht es schneller.',
+		lines: [
+			'Die Raben sammeln sich über Rabenfurt …',
+			'Schärfe deine Klinge …',
+			'Tipp: Mit der falschen Waffe kann man verlieren.',
+			'In der Schmiede glüht schon das Eisen …',
+			'Tipp: Schwächen eines Gegners lernst du nur durch Siege.',
+			'Die Würfel werden gezählt …',
+			'Tipp: Attribute steigen, wenn du sie benutzt.',
+			'Tipp: Von Hand kämpfen ist stärker als Auto.',
+		],
+	},
+	en: {
+		loading: 'Ravenford is loading …', newVersion: 'Loading the new version …', version: 'Version ',
+		failed: 'The game could not start.', unknown: 'Unknown error.',
+		missing: 'Your browser lacks what the game needs:', hang: 'The game is stuck: %s – please copy the log and paste it into your feedback.',
+		copyLog: 'Copy Log', noLog: 'No log from the game.', pageErrors: 'Page errors:',
+		copied: 'Copied', copyFailed: 'Copying failed', reload: 'Reload', error: 'Error',
+		webgl: 'WebGL context lost (too much graphics memory?)', title: 'Ravenford',
+		noStorage: 'Your browser does not let this page save anything (e.g. “Block third-party cookies” or a private window). Your progress will be lost as soon as you close the page.\nAllow cookies and site data for this page or use another browser.',
+		playAnyway: 'Play Anyway',
+		prepare: 'Preparing the world …', bytes: '%1 / %2 MB',
+		firstVisit: 'One-time download of about %s MB – after that Ravenford starts faster.',
+		slow: 'Slow connection – it’s faster on Wi-Fi.',
+		lines: [
+			'The ravens gather over Ravenford …',
+			'Sharpening your blade …',
+			'Tip: The wrong weapon can lose you the fight.',
+			'The iron is already glowing in the forge …',
+			'Tip: You only learn an enemy’s weaknesses by defeating it.',
+			'Counting the dice …',
+			'Tip: Attributes grow as you use them.',
+			'Tip: Fighting yourself beats Auto.',
+		],
+	},
+};
+window.rabenfurtText = function (key) {
+	const texts = SHELL_TEXTS[window.RABENFURT_LANG] || SHELL_TEXTS.de;
+	return texts[key] !== undefined ? texts[key] : SHELL_TEXTS.de[key];
+};
+document.documentElement.lang = window.RABENFURT_LANG;
+document.getElementById('status-title').textContent = window.rabenfurtText('loading');
+// Plan „Ladezeit“ L2: wechselnde Sätze, alle 5 s ein neuer, in zufälliger Reihenfolge. Reine CSS-Animation
+// (je Satz ein Zeitfenster im Kreislauf), damit sie auch läuft, während Godot den Browser blockiert.
+(function () {
+	const lines = window.rabenfurtText('lines').slice();
+	for (let i = lines.length - 1; i > 0; i--) {
+		const j = Math.floor(Math.random() * (i + 1));
+		const swap = lines[i];
+		lines[i] = lines[j];
+		lines[j] = swap;
+	}
+	const seconds = 5;
+	const share = 100 / lines.length;
+	// Überblenden: der nächste Satz kommt, während der alte geht.
+	const fade = share * 0.12;
+	const style = document.createElement('style');
+	style.textContent = '@keyframes status-line { 0% { opacity: 0; } ' + fade.toFixed(2) + '% { opacity: 1; } '
+		+ share.toFixed(2) + '% { opacity: 1; } ' + (share + fade).toFixed(2) + '% { opacity: 0; } 100% { opacity: 0; } }';
+	document.head.appendChild(style);
+	const box = document.getElementById('status-lines');
+	lines.forEach(function (text, index) {
+		const line = document.createElement('div');
+		line.textContent = text;
+		line.style.animationName = 'status-line';
+		line.style.animationDuration = (seconds * lines.length) + 's';
+		line.style.animationDelay = (seconds * index) + 's';
+		box.appendChild(line);
+	});
+}());
+if (window.RABENFURT_LANG !== 'de') {
+	document.title = document.title.replace('Rabenfurt', window.rabenfurtText('title'));
+}
+
+// Neue Version online? Holt version.txt am Cache vorbei (höchstens 3 s) und meldet die neue
+// Kennung an `done`, sonst ''. Ohne Netz oder bei einem Export von Hand: ''.
+window.rabenfurtCheckVersion = function (done) {
+	const id = window.RABENFURT_BUILD_ID;
+	if (!id || id.indexOf('__') === 0 || !window.fetch || window.RABENFURT_TARGET === 'itch') {
+		done('');
+		return;
+	}
+	let answered = false;
+	function answer(value) {
+		if (!answered) {
+			answered = true;
+			done(value);
+		}
+	}
+	setTimeout(function () {
+		answer('');
+	}, 3000);
+	fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (response) {
+		return response.ok ? response.text() : '';
+	}).then(function (text) {
+		const online = (text || '').trim();
+		answer(online !== '' && online !== id ? online : '');
+	}).catch(function () {
+		answer('');
+	});
+};
+
+// Lädt die neue Version: meldet nur den Service Worker dieser Seite ab und löscht nur seinen
+// Cache Storage. IndexedDB und localStorage (dort liegt der Spielstand, user://) bleiben
+// unangetastet. index.js und index.wasm werden beim Server nachgefragt, das Spielpaket hat
+// ohnehin die Kennung in der Adresse. Höchstens zwei Versuche je Kennung (sessionStorage),
+// damit ein Fehler keine Endlosschleife baut.
+window.rabenfurtReloadInto = function (newId) {
+	const key = 'rabenfurtReload:' + newId;
+	let tries = 0;
+	try {
+		tries = parseInt(sessionStorage.getItem(key) || '0', 10);
+		sessionStorage.setItem(key, String(tries + 1));
+	} catch (e) {
+		// Ohne sessionStorage nur einmal.
+		tries = window.rabenfurtReloadTried ? 2 : 0;
+		window.rabenfurtReloadTried = true;
+	}
+	if (tries >= 2) {
+		return Promise.resolve(false);
+	}
+	const scope = new URL('./', location.href).href;
+	const steps = [];
+	if (navigator.serviceWorker) {
+		steps.push(navigator.serviceWorker.getRegistrations().then(function (registrations) {
+			return Promise.all(registrations.filter(function (r) {
+				return r.scope === scope;
+			}).map(function (r) {
+				return r.unregister();
+			}));
+		}).catch(function () {}));
+	}
+	if (window.caches && window.RABENFURT_CACHE_PREFIX.indexOf('__') !== 0) {
+		steps.push(caches.keys().then(function (keys) {
+			return Promise.all(keys.filter(function (k) {
+				return k.indexOf(window.RABENFURT_CACHE_PREFIX) === 0;
+			}).map(function (k) {
+				return caches.delete(k);
+			}));
+		}).catch(function () {}));
+	}
+	['index.js', 'index.wasm'].forEach(function (file) {
+		steps.push(fetch(file, { cache: 'no-cache' }).then(function (r) {
+			return r.arrayBuffer();
+		}).catch(function () {}));
+	});
+	return Promise.all(steps).then(function () {
+		location.replace(location.pathname + '?v=' + encodeURIComponent(newId));
+		return true;
+	});
+};
+
+// Plan „Ladezeit“ L1: Spielpaket im Cache Storage der Seite. Der Service Worker von Godot erkennt
+// „index.pck?v=…“ nicht, und für den Browser-Cache ist das Paket zu groß – ohne das lädt jeder Besuch ~50 MB neu.
+// Gilt für GitHub Pages und itch.io gleich. Ein Cache je Fassung (Ordner der Seite; itch.io: ein gemeinsamer,
+// dort hat jedes Hochladen eine neue Adresse). Nur das Paket liegt darin, nie der Spielstand.
+window.RABENFURT_PACK_CACHE = 'rabenfurt-pack ' + (window.RABENFURT_TARGET === 'itch' ? 'itch' : new URL('./', location.href).pathname);
+
+// Lädt das Paket (`url`, entpackt `size` Bytes) und meldet die geladenen Bytes an `onBytes`. Mit `useCache`:
+// erst im Cache nachsehen; sonst alte Fassungen vorher löschen (Speicherplatz) und das neue Paket ablegen.
+// Ohne Cache Storage (privates Fenster, blockierter Speicher) wird einfach geladen. Antwort: ArrayBuffer.
+window.rabenfurtLoadPack = function (url, size, useCache, onBytes) {
+	const absolute = new URL(url, location.href).href;
+	window.rabenfurtPackFromCache = false;
+	// 'cached', 'download' (landet im Cache) oder 'nocache'; Kodierung der Antwort ('' = ungepackt).
+	window.rabenfurtPackState = '';
+	window.rabenfurtPackEncoding = null;
+	function openCache() {
+		if (!useCache || !window.caches) {
+			return Promise.resolve(null);
+		}
+		return caches.open(window.RABENFURT_PACK_CACHE).catch(function () {
+			return null;
+		});
+	}
+	function download(attempt, cache) {
+		return fetch(url).then(function (response) {
+			if (!response.ok || !response.body) {
+				throw new Error('index.pck: ' + response.status);
+			}
+			if (cache) {
+				// Zweiter Strom direkt in den Cache (keine zweite Kopie im Speicher). Schlägt es fehl
+				// (Speicher voll, Abbruch), lädt der nächste Besuch eben neu.
+				cache.put(absolute, response.clone()).catch(function (err) {
+					console.warn('Spielpaket nicht im Cache abgelegt:', err);
+				});
+			}
+			window.rabenfurtPackEncoding = (response.headers.get('Content-Encoding') || '').toLowerCase();
+			const reader = response.body.getReader();
+			// Bekannte Größe: ein Puffer ohne Umkopieren (gepackt ausgeliefert zählt der Strom entpackte Bytes).
+			let buffer = new Uint8Array(size > 0 ? size : 1 << 20);
+			let loaded = 0;
+			function pump() {
+				return reader.read().then(function (result) {
+					if (result.done) {
+						return loaded === buffer.length ? buffer.buffer : buffer.slice(0, loaded).buffer;
+					}
+					const chunk = result.value;
+					if (loaded + chunk.length > buffer.length) {
+						const bigger = new Uint8Array(Math.max(buffer.length * 2, loaded + chunk.length));
+						bigger.set(buffer.subarray(0, loaded));
+						buffer = bigger;
+					}
+					buffer.set(chunk, loaded);
+					loaded += chunk.length;
+					onBytes(loaded);
+					return pump();
+				});
+			}
+			return pump();
+		}).catch(function (err) {
+			if (attempt >= 4) {
+				throw err;
+			}
+			onBytes(0);
+			return new Promise(function (resolve) {
+				setTimeout(resolve, 1000);
+			}).then(function () {
+				return download(attempt + 1, cache);
+			});
+		});
+	}
+	return openCache().then(function (cache) {
+		if (!cache) {
+			window.rabenfurtPackState = 'nocache';
+			return download(1, null);
+		}
+		return cache.match(absolute).then(function (hit) {
+			return hit ? hit.arrayBuffer() : null;
+		}).catch(function () {
+			return null;
+		}).then(function (cached) {
+			if (cached && (!size || cached.byteLength === size)) {
+				window.rabenfurtPackFromCache = true;
+				window.rabenfurtPackState = 'cached';
+				onBytes(cached.byteLength);
+				// Reste älterer Fassungen (z. B. Löschen beim Schließen des Browsers verloren) nebenbei entfernen.
+				cache.keys().then(function (keys) {
+					keys.forEach(function (key) {
+						if (key.url !== absolute) {
+							cache.delete(key);
+						}
+					});
+				}).catch(function () {});
+				return cached;
+			}
+			window.rabenfurtPackState = 'download';
+			// Alte Fassungen (und ein kaputter Eintrag) zuerst weg, damit nie zwei Pakete Platz brauchen.
+			return cache.keys().then(function (keys) {
+				return Promise.all(keys.map(function (key) {
+					return cache.delete(key);
+				}));
+			}).catch(function () {}).then(function () {
+				return download(1, cache);
+			});
+		});
+	});
+};
+
+// Sicherheitsränder in CSS-Pixeln + Fenstergröße: [links, oben, rechts, unten, breite, höhe].
+window.rabenfurtSafeArea = function () {
+	const style = getComputedStyle(document.getElementById('safe-probe'));
+	return [
+		parseFloat(style.paddingLeft) || 0,
+		parseFloat(style.paddingTop) || 0,
+		parseFloat(style.paddingRight) || 0,
+		parseFloat(style.paddingBottom) || 0,
+		window.innerWidth,
+		window.innerHeight,
+	];
+};
+
+// Seite wird verlassen oder in den Hintergrund geschickt: das Spiel speichert (rabenfurtOnHide setzt web.gd).
+(function () {
+	function call(name) {
+		if (typeof window[name] === 'function') {
+			try {
+				window[name]();
+			} catch (err) {
+				console.error(err);
+			}
+		}
+	}
+	document.addEventListener('visibilitychange', function () {
+		call(document.visibilityState === 'hidden' ? 'rabenfurtOnHide' : 'rabenfurtOnShow');
+	});
+	window.addEventListener('pagehide', function () {
+		call('rabenfurtOnHide');
+	});
+}());
+
+// Zurück-Geste im Safari-Tab (Wischen vom linken Rand) bleibt im Spiel: ein eigener Verlaufseintrag,
+// der beim Zurückgehen sofort wieder angelegt wird. Erst nach dem ersten Tippen (sonst ignoriert Safari ihn).
+// Eingebettet (itch.io): der Verlauf gehört dort der ganzen Seite, „Zurück“ muss sie verlassen können.
+(function () {
+	if (window.RABENFURT_EMBEDDED) {
+		return;
+	}
+	let armed = false;
+	function arm() {
+		if (armed) {
+			return;
+		}
+		armed = true;
+		history.pushState({ rabenfurt: true }, '');
+	}
+	window.addEventListener('popstate', function () {
+		history.pushState({ rabenfurt: true }, '');
+	});
+	document.addEventListener('touchend', arm, { capture: true, passive: true });
+	document.addEventListener('mouseup', arm, { capture: true });
+}());
+
+// Plan „iPhone-Fenster“: Fehler der Seite sammeln (das Protokoll im Spiel liest window.rabenfurtErrors).
+// Bleibt das Spiel selbst stehen (Fehler aus Godots Hauptschleife, WebGL verloren), zeigt die Seite in Dev- und
+// Testversion (window.rabenfurtTestTools, setzt EventLog) einen Kasten mit „Protokoll kopieren“: Das letzte
+// Protokoll des Spiels liegt in window.rabenfurtLog.
+(function () {
+	const errors = [];
+	window.rabenfurtErrors = errors;
+	let shown = false;
+	function note(text) {
+		const time = (performance.now() / 1000).toFixed(1);
+		errors.push(time + ' s: ' + text);
+		if (errors.length > 20) {
+			errors.shift();
+		}
+		if (window.rabenfurtTestTools && !shown) {
+			shown = true;
+			setTimeout(function () { rescue(text); }, 300);
+		}
+	}
+	window.addEventListener('error', function (event) {
+		note((event.message || window.rabenfurtText('error')) + (event.filename ? ' (' + event.filename.split('/').pop() + ':' + event.lineno + ')' : ''));
+	});
+	window.addEventListener('unhandledrejection', function (event) {
+		const reason = event.reason;
+		note('Promise: ' + (reason && reason.message ? reason.message : String(reason)));
+	});
+	window.addEventListener('webglcontextlost', function () {
+		note(window.rabenfurtText('webgl'));
+	}, true);
+	function copy(text, done) {
+		function fallback() {
+			try {
+				const area = document.createElement('textarea');
+				area.value = text;
+				area.setAttribute('readonly', '');
+				area.style.position = 'fixed';
+				area.style.opacity = '0';
+				document.body.appendChild(area);
+				area.select();
+				area.setSelectionRange(0, text.length);
+				const ok = document.execCommand('copy');
+				document.body.removeChild(area);
+				done(ok);
+			} catch (err) {
+				done(false);
+			}
+		}
+		if (navigator.clipboard && navigator.clipboard.writeText) {
+			navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+		} else {
+			fallback();
+		}
+	}
+	function rescue(text) {
+		const box = document.createElement('div');
+		box.id = 'rescue';
+		box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:10;'
+			+ 'background:#1c1d23;color:#ece4d4;border:2px solid #000;box-shadow:0 6px 0 #000;border-radius:12px;padding:14px;'
+			+ 'font:15px/1.35 -apple-system,system-ui,sans-serif;-webkit-user-select:text;user-select:text;';
+		const message = document.createElement('div');
+		message.textContent = window.rabenfurtText('hang').replace('%s', text);
+		box.appendChild(message);
+		const row = document.createElement('div');
+		row.style.cssText = 'display:flex;gap:10px;margin-top:12px;';
+		function button(label, gold, action) {
+			const b = document.createElement('button');
+			b.textContent = label;
+			b.style.cssText = 'flex:1;min-height:48px;border:2px solid #000;border-radius:10px;font:600 16px system-ui,sans-serif;'
+				+ (gold ? 'background:#d8a83a;color:#2a1a06;' : 'background:#4a3220;color:#ece4d4;');
+			b.addEventListener('click', action);
+			row.appendChild(b);
+			return b;
+		}
+		const copyButton = button(window.rabenfurtText('copyLog'), true, function () {
+			const report = (window.rabenfurtLog || window.rabenfurtText('noLog'))
+				+ '\n\n' + window.rabenfurtText('pageErrors') + '\n' + errors.join('\n');
+			copy(report, function (ok) {
+				copyButton.textContent = window.rabenfurtText(ok ? 'copied' : 'copyFailed');
+			});
+		});
+		button(window.rabenfurtText('reload'), false, function () { location.reload(); });
+		box.appendChild(row);
+		document.body.appendChild(box);
+	}
+}());
+
+// Kein Zoomen mit zwei Fingern oder Doppeltipp (iOS ignoriert user-scalable=no).
+document.addEventListener('gesturestart', function (event) {
+	event.preventDefault();
+}, { passive: false });
+document.addEventListener('dblclick', function (event) {
+	event.preventDefault();
+}, { passive: false });
+		</script>
+		<script src="index.js"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":31024736,"index.wasm":37902138},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_THREADS_ENABLED = false;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+	const statusTitle = document.getElementById('status-title');
+	const statusPanel = document.getElementById('status-panel');
+	const statusBytes = document.getElementById('status-bytes');
+	const statusHint = document.getElementById('status-hint');
+	const statusRaven = document.getElementById('status-raven');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusPanel.style.display = mode === 'progress' ? 'flex' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		const intro = window.rabenfurtText('failed') + '\n';
+		if (err instanceof Error) {
+			setStatusNotice(intro + err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(intro + err);
+		} else {
+			setStatusNotice(intro + window.rabenfurtText('unknown'));
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		const missingMsg = window.rabenfurtText('missing') + '\n';
+		displayFailureNotice(missingMsg + missing.join('\n'));
+	} else {
+		setStatusMode('progress');
+		if (window.RABENFURT_BUILD.indexOf('__') !== 0) {
+			document.getElementById('status-version').textContent = window.rabenfurtText('version') + window.RABENFURT_BUILD;
+		}
+		// Neue Version online (alte Seite aus einem Cache)? Dann erst neu laden, sonst starten.
+		window.rabenfurtCheckVersion(function (newId) {
+			if (newId !== '') {
+				statusTitle.textContent = window.rabenfurtText('newVersion');
+				window.rabenfurtReloadInto(newId).then(function (reloading) {
+					if (!reloading) {
+						checkStorageThenStart();
+					}
+				});
+				return;
+			}
+			checkStorageThenStart();
+		});
+	}
+
+	// Kann die Seite speichern (IndexedDB, dort liegt user://)? Eingebettet auf einer fremden Seite
+	// (itch.io) blockieren manche Browser das (Drittanbieter-Cookies aus, privates Fenster). Godot
+	// startet dann trotzdem, verliert aber alles beim Schließen – deshalb vorher ein Hinweis mit „Trotzdem spielen“.
+	function checkStorage(done) {
+		let answered = false;
+		function answer(ok) {
+			if (!answered) {
+				answered = true;
+				done(ok);
+			}
+		}
+		setTimeout(function () {
+			answer(false);
+		}, 3000);
+		try {
+			const name = 'rabenfurt-probe';
+			const request = indexedDB.open(name);
+			request.onsuccess = function () {
+				request.result.close();
+				try {
+					indexedDB.deleteDatabase(name);
+				} catch (err) {
+					// Bleibt eben liegen (leer).
+				}
+				answer(true);
+			};
+			request.onerror = function () {
+				answer(false);
+			};
+		} catch (err) {
+			answer(false);
+		}
+	}
+
+	function checkStorageThenStart() {
+		checkStorage(function (ok) {
+			if (ok) {
+				start();
+				return;
+			}
+			const box = document.createElement('div');
+			box.id = 'storage-warning';
+			const text = document.createElement('div');
+			window.rabenfurtText('noStorage').split('\n').forEach(function (line, index) {
+				if (index > 0) {
+					text.appendChild(document.createElement('br'));
+					text.appendChild(document.createElement('br'));
+				}
+				text.appendChild(document.createTextNode(line));
+			});
+			box.appendChild(text);
+			const button = document.createElement('button');
+			button.textContent = window.rabenfurtText('playAnyway');
+			button.addEventListener('click', function () {
+				box.remove();
+				start();
+			});
+			box.appendChild(button);
+			statusOverlay.appendChild(box);
+		});
+	}
+
+	// Fortschritt beider Dateien (Engine von Godots Lader, Spielpaket von rabenfurtLoadPack). Balken und
+	// Prozent zählen entpackte Bytes; die MB-Zeile rechnet sie auf die übertragene Größe um (gzip-Größen
+	// setzt tools/web_bauen.sh ein; liefert der Server das Paket ungepackt, gelten die rohen Größen).
+	const sizes = GODOT_CONFIG.fileSizes || {};
+	const raw = { wasm: sizes['index.wasm'] || 0, pack: sizes['index.pck'] || 0 };
+	const packed = { wasm: Number('10102937') || raw.wasm, pack: Number('26478883') || raw.pack };
+	const progress = { wasm: 0, pack: 0, total: raw.wasm + raw.pack, packDone: false, preparing: false, started: 0 };
+	function transferred() {
+		const sent = window.rabenfurtPackEncoding === '' ? raw : packed;
+		const part = function (key) {
+			return raw[key] > 0 ? Math.min(1, progress[key] / raw[key]) * sent[key] : 0;
+		};
+		return { now: part('wasm') + part('pack'), total: sent.wasm + sent.pack };
+	}
+	function megabytes(bytes) {
+		return Math.round(bytes / 1e6);
+	}
+	function showProgress() {
+		if (progress.preparing) {
+			return;
+		}
+		const current = progress.wasm + progress.pack;
+		if (current > 0 && progress.total > 0) {
+			// Balken und Prozent nach übertragenen Bytes (die Engine lässt sich viel stärker packen als das Paket).
+			const t = transferred();
+			statusProgress.value = Math.min(t.now, t.total);
+			statusProgress.max = t.total;
+			statusTitle.textContent = window.rabenfurtText('loading') + ' ' + Math.min(100, Math.floor(100 * t.now / t.total)) + ' %';
+			// Kam das Paket aus dem Cache, ist nichts Großes mehr zu laden: keine MB-Zeile.
+			if (!window.rabenfurtPackFromCache) {
+				statusBytes.textContent = window.rabenfurtText('bytes').replace('%1', megabytes(t.now)).replace('%2', megabytes(t.total));
+			} else {
+				statusBytes.textContent = '';
+			}
+		} else {
+			statusProgress.removeAttribute('value');
+			statusProgress.removeAttribute('max');
+		}
+		if (current >= progress.total && progress.packDone) {
+			prepare();
+		}
+	}
+	// Hinweise unter dem Balken: beim Herunterladen (nur wenn der Cache es fürs nächste Mal behält) die Größe;
+	// nach 20 s unter 50 % ein Hinweis auf eine langsame Verbindung.
+	function showHint() {
+		if (progress.preparing) {
+			return;
+		}
+		const t = transferred();
+		const fraction = t.total > 0 ? t.now / t.total : 0;
+		if (progress.started > 0 && performance.now() - progress.started > 20000 && fraction < 0.5) {
+			statusHint.textContent = window.rabenfurtText('slow');
+		} else if (window.rabenfurtPackState === 'download') {
+			statusHint.textContent = window.rabenfurtText('firstVisit').replace('%s', megabytes(transferred().total));
+		}
+	}
+	// Alles geladen: Godot baut die Welt auf (Shader, Inhalte) – das dauert, und der Balken stünde still.
+	// Die Seite bleibt, bis das Spiel sein erstes Bild gezeichnet hat (window.rabenfurtGameShown, autoload/web.gd).
+	function prepare() {
+		if (progress.preparing) {
+			return;
+		}
+		progress.preparing = true;
+		statusProgress.value = statusProgress.max = 1;
+		statusTitle.textContent = window.rabenfurtText('prepare');
+		statusBytes.textContent = '';
+		statusHint.textContent = '';
+		statusRaven.classList.add('on');
+	}
+	window.rabenfurtGameShown = function () {
+		setStatusMode('hidden');
+	};
+
+	function start() {
+		const buildId = window.RABENFURT_BUILD_ID;
+		const known = buildId && buildId.indexOf('__') !== 0;
+		// Spielpaket mit der Kennung in der Adresse: Seite und Paket gehören immer zusammen,
+		// kein Cache kann ein altes Paket zu einer neuen Seite liefern. Ohne Kennung (Export von Hand) kein Cache.
+		const packUrl = known ? 'index.pck?v=' + encodeURIComponent(buildId) : 'index.pck';
+		progress.started = performance.now();
+		const hintTimer = setInterval(function () {
+			if (progress.preparing || !initializing) {
+				clearInterval(hintTimer);
+				return;
+			}
+			showHint();
+		}, 1000);
+		engine.config.update({
+			'onProgress': function (current) {
+				progress.wasm = current;
+				showProgress();
+			},
+		});
+		Promise.all([
+			engine.init(GODOT_CONFIG.executable),
+			window.rabenfurtLoadPack(packUrl, sizes['index.pck'] || 0, known, function (loaded) {
+				progress.pack = loaded;
+				showProgress();
+			}).then(function (buffer) {
+				progress.packDone = true;
+				showProgress();
+				return engine.preloadFile(buffer, 'index.pck');
+			}),
+		]).then(function () {
+			prepare();
+			return engine.start({ 'args': ['--main-pack', 'index.pck'].concat(GODOT_CONFIG.args || []) });
+		}).then(() => {
+			// Ersatz, falls das Spiel sich nicht meldet (z. B. ältere Fassung im Cache): nach 2 Minuten weg.
+			setTimeout(window.rabenfurtGameShown, 120000);
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>
+
